@@ -152,8 +152,6 @@ BANNER_CSS = BACKDROP_CSS + (
     "@keyframes wet{to{opacity:0}}"
     ".dry{animation:dry .9s 2.9s ease-in-out backwards}"
     "@keyframes dry{from{opacity:0}}"
-    ".halo{animation:halo 4.5s 3.8s ease-in-out infinite}"
-    "@keyframes halo{50%{opacity:.55}}"
     ".wipe{transform-box:fill-box;animation:wipe 14s cubic-bezier(.35,.1,.45,1) infinite backwards}"
     "@keyframes wipe{0%{transform:translateX(-100%)}17%,60%{transform:none}60.01%,to{transform:translateX(-100%)}}"
     ".say{animation:say 14s linear infinite backwards}"
@@ -220,7 +218,7 @@ STROKES = {
 
 
 def painted_name(center, y, size):
-    """Brush strokes masked to the letters write the name, then the glowing version fades in on top."""
+    """Brush strokes masked to the letters write the name, then the finished name fades in on top."""
     left = center - SCRIPT.middle(NAME, size)
     scale = size / 1000
     area = (f'x="{left - 50:.0f}" y="{y - size - 20}" '
@@ -237,18 +235,9 @@ def painted_name(center, y, size):
             writing += (f'<g mask="url(#c{i}{n})"><path {place} class="brush" style="animation-duration:{length}s;animation-delay:{start}s;'
                         f'animation-timing-function:cubic-bezier({ease})" pathLength="1" d="{path}"/></g>')
 
-    blurs, layers = "", []
-    # Small steps from wide and blue to tight and pale, so the glow melts into the letters without a hard outline
-    for blur, fill, opacity in ((14, BLUE, .6), (7, "#3f78ff", .55), (3.2, "#5b8dff", .5), (1.5, "#8fb1ff", .4), (.7, "#cfdeff", .6)):
-        i = len(layers)
-        blurs += (f'<filter id="b{i}" filterUnits="userSpaceOnUse" {area} color-interpolation-filters="sRGB">'
-                  f'<feGaussianBlur stdDeviation="{blur}"/></filter>')
-        layers.append(f'<use href="#name" fill="{fill}" opacity="{opacity}" filter="url(#b{i})"/>')
-    # The top layer stays unfiltered so its edges are drawn at full resolution
-    layers.append('<use href="#name" fill="#f5f8ff"/>')
-    return (f'<defs>{masks}{blurs}<path id="name" d="{letters}"/></defs>'
+    return (f'<defs>{masks}<path id="name" d="{letters}"/></defs>'
             f'<g class="wet" fill="none" stroke="#f5f8ff" stroke-width="140" stroke-linecap="round" stroke-linejoin="round">{writing}</g>'
-            f'<g class="dry"><g class="halo">{"".join(layers[:2])}</g>{"".join(layers[2:])}</g>')
+            '<use class="dry" href="#name" fill="#f5f8ff"/>')
 
 
 def taglines(center, top, size, width):

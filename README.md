@@ -1,7 +1,7 @@
 <p>
 <picture>
-  <source media="(max-width: 600px)" srcset="assets/banner-small.b66f2cd5.svg">
-  <img src="assets/banner.7f177af4.svg" width="100%" alt="Kael. Developer Focused on FiveM, Discord Bots and UI/UX Design. Specialist in AI Workflow Automation &amp; Business Integration.">
+  <source media="(max-width: 600px)" srcset="assets/banner-small.06d4a1b2.svg">
+  <img src="assets/banner.a4b0b9bc.svg" width="100%" alt="Kael. Developer Focused on FiveM, Discord Bots and UI/UX Design. Specialist in AI Workflow Automation &amp; Business Integration.">
 </picture>
 </p>
 
