@@ -57,6 +57,13 @@ class Font:
             return 0
         return sum(p.x_advance for p in self.shape(string).glyph_positions) * size * self.scale
 
+    def middle(self, string, size):
+        """Centre of what is visible. The last letter of a slanted font leans out of its own space."""
+        glyphs = self.shape(string).glyph_infos
+        first, last = (self.shaper.get_glyph_extents(glyphs[i].codepoint) for i in (0, -1))
+        end = self.width(string[:-1], size) + (last.x_bearing + last.width) * size * self.scale
+        return (first.x_bearing * size * self.scale + end) / 2
+
     def outline(self, char, x, y, size):
         font = TTFont(self.path)
         glyphs, k = font.getGlyphSet(), size * self.scale
@@ -75,7 +82,7 @@ class Font:
         return base64.b64encode(out.getvalue()).decode()
 
 
-SCRIPT = Font("Damion-Regular.ttf")
+SCRIPT = Font("Playball-Regular.ttf")
 MEDIUM = Font("Inter-500.ttf", 500, "Medium")
 BOLD = Font("Inter-600.ttf", 600, "Semibold")
 
@@ -188,28 +195,33 @@ def backdrop(width, height, dots, light_y, seed):
     return "".join(out) + "</g></g>"
 
 
-# How a pen would write each letter of the name in Damion (1000 units per em): path, start, duration, easing and
+# How a pen would write each letter of the name in Playball (1000 units per em): path, start, duration, easing and
 # the area to keep clear. The brush is wider than the letters, so without that area it would also paint
 # the beginnings of neighbouring parts that are not written yet.
 EASE, SPEED_UP, SLOW_DOWN = ".4,.1,.5,.95", ".4,.1,.8,.8", ".2,.2,.5,.95"
 STROKES = {
-    "K": [("M545 670C520 480 430 250 340 125C270 25 195 -5 150 30C125 55 135 80 145 95", .2, .7, EASE,
-           "M513.67 380.37Q485 296 449.22 229V-60H950V700H640V560Z"),
-          ("M890 635C760 560 620 430 470 330", .8, .32, EASE, "M518.07 289.55L449.22 229V-60H750Z"),
-          ("M455 320L650 5", 1.08, .27, EASE, "")],
-    "a": [("M345 290C300 330 220 325 160 270C90 200 60 110 90 55C120 5 200 40 250 110C300 170 340 230 350 290", 1.25, .45, EASE,
-           "M354.98 320.8C375 270 350 180 298.83 110.35L286 60V-30H620V400H354.98Z"),
-          ("M400 300C370 220 330 110 340 60C350 10 420 40 470 90C510 130 540 160 565 180", 1.62, .4, EASE, "")],
-    "e": [("M110 130C200 170 300 220 305 285C305 335 230 330 170 290", 1.9, .3, SPEED_UP,
-           "M114.75 153.32Q85 118 122.07 97.17L300 60V-30H0V228H160L135 185Z"),
-          ("M170 290C80 220 40 130 65 80C90 10 200 20 280 60C340 90 380 120 425 150", 2.2, .35, SLOW_DOWN, "")],
-    "l": [("M315 605C240 440 130 230 75 110C50 40 90 10 150 40C230 80 300 130 350 185", 2.4, .6, EASE, "")],
+    "K": [("M45 550C65 630 140 675 250 675L430 690", .2, .25, SPEED_UP, "M325 661L478 698V500H200V600Z"),
+          ("M430 690C330 590 230 360 168 200C140 120 120 50 112 -40", .43, .42, SLOW_DOWN,
+           "M249 292Q228 240 207 163V-20H900V720H560L480 600L330 420Z"),
+          ("M875 692C720 690 560 570 440 465C350 385 270 300 225 225", .87, .33, EASE, "M398 398L331 335V-20H700V300Z"),
+          ("M365 375C395 240 480 90 610 -10", 1.15, .27, EASE, "")],
+    "a": [("M365 350C340 395 270 395 215 365C130 310 70 190 77 110", 1.4, .22, SPEED_UP,
+           "M366 340L325 300L200 140V-30H600V420H372V345Z"),
+          ("M77 110C78 15 150 20 220 95C285 165 330 260 362 335", 1.61, .22, SLOW_DOWN,
+           "M368 343L306 199L280 120L272 -30H600V420H372Z"),
+          ("M450 395C380 290 330 170 330 70C335 0 400 20 450 80C500 140 530 190 552 245", 1.8, .32, EASE, "")],
+    "e": [("M150 212C240 195 355 240 357 320C357 370 320 385 284 383", 2.06, .24, SPEED_UP,
+           "M143 205L178 228L200 255V420H-20V-30H143Z"),
+          ("M284 383C180 375 85 230 80 115C85 20 150 5 215 18C310 45 380 140 436 250", 2.29, .3, SLOW_DOWN, "")],
+    "l": [("M180 325C270 410 370 540 415 650C430 710 415 735 380 732", 2.52, .22, SPEED_UP,
+           "M172 296L192 353L240 440L330 600L375 690L385 719V770H-20V-30H172Z"),
+          ("M385 732C290 720 200 520 130 300C90 170 78 110 80 60C85 5 150 30 205 85C260 150 295 200 322 250", 2.73, .3, SLOW_DOWN, "")],
 }
 
 
 def painted_name(center, y, size):
     """Brush strokes masked to the letters write the name, then the glowing version fades in on top."""
-    left = center - SCRIPT.width(NAME, size) / 2
+    left = center - SCRIPT.middle(NAME, size)
     scale = size / 1000
     area = (f'x="{left - 50:.0f}" y="{y - size - 20}" '
             f'width="{SCRIPT.width(NAME, size) + 120:.0f}" height="{size * 1.6:.0f}"')
@@ -226,14 +238,16 @@ def painted_name(center, y, size):
                         f'animation-timing-function:cubic-bezier({ease})" pathLength="1" d="{path}"/></g>')
 
     blurs, layers = "", []
-    for blur, fill, opacity in ((10, BLUE, .5), (3.5, "#5b8dff", .4), (1.3, "#8fb1ff", .45)):
+    # Small steps from wide and blue to tight and pale, so the glow melts into the letters without a hard outline
+    for blur, fill, opacity in ((14, BLUE, .6), (7, "#3f78ff", .55), (3.2, "#5b8dff", .5), (1.5, "#8fb1ff", .4), (.7, "#cfdeff", .6)):
         i = len(layers)
-        blurs += f'<filter id="b{i}" filterUnits="userSpaceOnUse" {area}><feGaussianBlur stdDeviation="{blur}"/></filter>'
+        blurs += (f'<filter id="b{i}" filterUnits="userSpaceOnUse" {area} color-interpolation-filters="sRGB">'
+                  f'<feGaussianBlur stdDeviation="{blur}"/></filter>')
         layers.append(f'<use href="#name" fill="{fill}" opacity="{opacity}" filter="url(#b{i})"/>')
     # The top layer stays unfiltered so its edges are drawn at full resolution
     layers.append('<use href="#name" fill="#f5f8ff"/>')
     return (f'<defs>{masks}{blurs}<path id="name" d="{letters}"/></defs>'
-            f'<g class="wet" fill="none" stroke="#f5f8ff" stroke-width="128" stroke-linecap="round" stroke-linejoin="round">{writing}</g>'
+            f'<g class="wet" fill="none" stroke="#f5f8ff" stroke-width="140" stroke-linecap="round" stroke-linejoin="round">{writing}</g>'
             f'<g class="dry"><g class="halo">{"".join(layers[:2])}</g>{"".join(layers[2:])}</g>')
 
 
