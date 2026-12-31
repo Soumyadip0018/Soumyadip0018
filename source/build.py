@@ -37,6 +37,7 @@ LINE = "#2f3238"
 TILE = "#17181b"
 BLUE = "#2f6bff"
 BORDER = 1.8
+RIM = 'stroke-width="1.2" stroke-opacity=".35"'
 
 
 class Font:
@@ -148,9 +149,9 @@ BACKDROP_CSS = (
 BANNER_CSS = BACKDROP_CSS + (
     ".brush{stroke-dasharray:1 2;animation:brush 1s both}"
     "@keyframes brush{from{stroke-dashoffset:1.06}to{stroke-dashoffset:0}}"
-    ".wet{animation:wet .01s 3.8s linear forwards}"
+    ".wet{animation:wet .01s 3.1s step-end forwards}"
     "@keyframes wet{to{opacity:0}}"
-    ".dry{animation:dry .9s 2.9s ease-in-out backwards}"
+    ".dry{animation:dry .01s 3.1s step-end backwards}"
     "@keyframes dry{from{opacity:0}}"
     ".wipe{transform-box:fill-box;animation:wipe 14s cubic-bezier(.35,.1,.45,1) infinite backwards}"
     "@keyframes wipe{0%{transform:translateX(-100%)}17%,60%{transform:none}60.01%,to{transform:translateX(-100%)}}"
@@ -218,26 +219,31 @@ STROKES = {
 
 
 def painted_name(center, y, size):
-    """Brush strokes masked to the letters write the name, then the finished name fades in on top."""
+    """The finished letters are uncovered by brush strokes. Every edge is drawn once, because overlapping copies look jagged."""
     left = center - SCRIPT.middle(NAME, size)
     scale = size / 1000
-    area = (f'x="{left - 50:.0f}" y="{y - size - 20}" '
+    area = (f'maskUnits="userSpaceOnUse" x="{left - 50:.0f}" y="{y - size - 20}" '
             f'width="{SCRIPT.width(NAME, size) + 120:.0f}" height="{size * 1.6:.0f}"')
-    masks, writing, letters = "", "", ""
+    defs, writing, letters = "", "", ""
     for i, char in enumerate(NAME):
         x = left + SCRIPT.width(NAME[:i], size)
         outline = SCRIPT.outline(char, x, y, size)
         letters += outline
-        place = f'transform="translate({x:.2f} {y}) scale({scale} -{scale})"'
+        strokes = ""
         for n, (path, start, length, ease, clear) in enumerate(STROKES[char]):
-            hidden = f'<path {place} d="{clear}"/>' if clear else ""
-            masks += f'<mask id="c{i}{n}" maskUnits="userSpaceOnUse" {area}><path fill="#fff" d="{outline}"/>{hidden}</mask>'
-            writing += (f'<g mask="url(#c{i}{n})"><path {place} class="brush" style="animation-duration:{length}s;animation-delay:{start}s;'
+            clip = ""
+            if clear:
+                defs += f'<clipPath id="k{i}{n}"><path clip-rule="evenodd" d="M-500 -500H1500V1500H-500Z{clear}"/></clipPath>'
+                clip = f' clip-path="url(#k{i}{n})"'
+            strokes += (f'<g{clip}><path class="brush" style="animation-duration:{length}s;animation-delay:{start}s;'
                         f'animation-timing-function:cubic-bezier({ease})" pathLength="1" d="{path}"/></g>')
-
-    return (f'<defs>{masks}<path id="name" d="{letters}"/></defs>'
-            f'<g class="wet" fill="none" stroke="#f5f8ff" stroke-width="140" stroke-linecap="round" stroke-linejoin="round">{writing}</g>'
-            '<use class="dry" href="#name" fill="#f5f8ff"/>')
+        defs += (f'<mask id="c{i}" {area}><g transform="translate({x:.2f} {y}) scale({scale} -{scale})" '
+                 f'fill="none" stroke="#fff" stroke-width="140" stroke-linecap="round" stroke-linejoin="round">{strokes}</g></mask>')
+        writing += f'<path mask="url(#c{i})" d="{outline}"/>'
+    # Bright letters on black show pixel steps on ordinary screens. A faint rim makes the edge fade over more pixels.
+    # A blur would not do: browsers skip one this small at normal resolution.
+    return (f'<defs>{defs}</defs><g fill="#f5f8ff" stroke="#f5f8ff" stroke-linejoin="round" {RIM}><g class="wet">{writing}</g>'
+            f'<path class="dry" d="{letters}"/></g>')
 
 
 def taglines(center, top, size, width):
