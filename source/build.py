@@ -139,7 +139,7 @@ BACKDROP_CSS = (
     "@media(prefers-reduced-motion:reduce){*{animation:none!important}}"
 )
 BANNER_CSS = BACKDROP_CSS + (
-    ".brush{stroke-dasharray:1 2;animation:brush cubic-bezier(.4,.1,.5,.95) both}"
+    ".brush{stroke-dasharray:1 2;animation:brush 1s both}"
     "@keyframes brush{from{stroke-dashoffset:1.06}to{stroke-dashoffset:0}}"
     ".wet{animation:wet .01s 3.8s linear forwards}"
     "@keyframes wet{to{opacity:0}}"
@@ -188,40 +188,51 @@ def backdrop(width, height, dots, light_y, seed):
     return "".join(out) + "</g></g>"
 
 
-# How a pen would write each letter of the name in Damion: path (1000 units per em), start, duration
+# How a pen would write each letter of the name in Damion (1000 units per em): path, start, duration, easing and
+# the area to keep clear. The brush is wider than the letters, so without that area it would also paint
+# the beginnings of neighbouring parts that are not written yet.
+EASE, SPEED_UP, SLOW_DOWN = ".4,.1,.5,.95", ".4,.1,.8,.8", ".2,.2,.5,.95"
 STROKES = {
-    "K": [("M545 670C520 480 430 250 340 125C270 25 195 -5 150 30C125 55 135 80 145 95", .2, .7),
-          ("M890 635C760 560 620 430 470 330C530 240 600 130 665 5", .8, .55)],
-    "a": [("M345 290C300 330 220 325 160 270C90 200 60 110 90 55C120 5 200 40 250 110C300 170 360 240 400 300"
-           "C370 220 330 110 340 60C350 10 420 40 470 90C510 130 540 160 565 180", 1.25, .75)],
-    "e": [("M110 130C200 170 300 220 305 285C305 335 230 330 170 290C80 220 40 130 65 80C90 10 200 20 280 60"
-           "C340 90 380 120 425 150", 1.9, .6)],
-    "l": [("M315 605C240 440 130 230 75 110C50 40 90 10 150 40C230 80 300 130 350 185", 2.4, .6)],
+    "K": [("M545 670C520 480 430 250 340 125C270 25 195 -5 150 30C125 55 135 80 145 95", .2, .7, EASE,
+           "M513.67 380.37Q485 296 449.22 229V-60H950V700H640V560Z"),
+          ("M890 635C760 560 620 430 470 330", .8, .32, EASE, "M518.07 289.55L449.22 229V-60H750Z"),
+          ("M455 320L650 5", 1.08, .27, EASE, "")],
+    "a": [("M345 290C300 330 220 325 160 270C90 200 60 110 90 55C120 5 200 40 250 110C300 170 340 230 350 290", 1.25, .45, EASE,
+           "M354.98 320.8C375 270 350 180 298.83 110.35L286 60V-30H620V400H354.98Z"),
+          ("M400 300C370 220 330 110 340 60C350 10 420 40 470 90C510 130 540 160 565 180", 1.62, .4, EASE, "")],
+    "e": [("M110 130C200 170 300 220 305 285C305 335 230 330 170 290", 1.9, .3, SPEED_UP,
+           "M114.75 153.32Q85 118 122.07 97.17L300 60V-30H0V228H160L135 185Z"),
+          ("M170 290C80 220 40 130 65 80C90 10 200 20 280 60C340 90 380 120 425 150", 2.2, .35, SLOW_DOWN, "")],
+    "l": [("M315 605C240 440 130 230 75 110C50 40 90 10 150 40C230 80 300 130 350 185", 2.4, .6, EASE, "")],
 }
 
 
 def painted_name(center, y, size):
-    """Brush strokes clipped to the letters write the name, then the glowing version fades in on top."""
+    """Brush strokes masked to the letters write the name, then the glowing version fades in on top."""
     left = center - SCRIPT.width(NAME, size) / 2
     scale = size / 1000
-    clips, writing, letters = "", "", ""
+    area = (f'x="{left - 50:.0f}" y="{y - size - 20}" '
+            f'width="{SCRIPT.width(NAME, size) + 120:.0f}" height="{size * 1.6:.0f}"')
+    masks, writing, letters = "", "", ""
     for i, char in enumerate(NAME):
         x = left + SCRIPT.width(NAME[:i], size)
         outline = SCRIPT.outline(char, x, y, size)
-        strokes = "".join(f'<path class="brush" style="animation-duration:{length}s;animation-delay:{start}s" pathLength="1" d="{path}"/>'
-                          for path, start, length in STROKES[char])
         letters += outline
-        clips += f'<clipPath id="c{i}"><path d="{outline}"/></clipPath>'
-        writing += f'<g clip-path="url(#c{i})"><g transform="translate({x:.2f} {y}) scale({scale} -{scale})">{strokes}</g></g>'
+        place = f'transform="translate({x:.2f} {y}) scale({scale} -{scale})"'
+        for n, (path, start, length, ease, clear) in enumerate(STROKES[char]):
+            hidden = f'<path {place} d="{clear}"/>' if clear else ""
+            masks += f'<mask id="c{i}{n}" maskUnits="userSpaceOnUse" {area}><path fill="#fff" d="{outline}"/>{hidden}</mask>'
+            writing += (f'<g mask="url(#c{i}{n})"><path {place} class="brush" style="animation-duration:{length}s;animation-delay:{start}s;'
+                        f'animation-timing-function:cubic-bezier({ease})" pathLength="1" d="{path}"/></g>')
 
-    area = (f'filterUnits="userSpaceOnUse" x="{left - 50:.0f}" y="{y - size - 20}" '
-            f'width="{SCRIPT.width(NAME, size) + 120:.0f}" height="{size * 1.6:.0f}"')
     blurs, layers = "", []
-    for blur, fill, opacity in ((10, BLUE, .5), (3.5, "#5b8dff", .4), (1.3, "#8fb1ff", .45), (.5, "#f5f8ff", 1)):
+    for blur, fill, opacity in ((10, BLUE, .5), (3.5, "#5b8dff", .4), (1.3, "#8fb1ff", .45)):
         i = len(layers)
-        blurs += f'<filter id="b{i}" {area}><feGaussianBlur stdDeviation="{blur}"/></filter>'
+        blurs += f'<filter id="b{i}" filterUnits="userSpaceOnUse" {area}><feGaussianBlur stdDeviation="{blur}"/></filter>'
         layers.append(f'<use href="#name" fill="{fill}" opacity="{opacity}" filter="url(#b{i})"/>')
-    return (f'<defs>{clips}{blurs}<path id="name" d="{letters}"/></defs>'
+    # The top layer stays unfiltered so its edges are drawn at full resolution
+    layers.append('<use href="#name" fill="#f5f8ff"/>')
+    return (f'<defs>{masks}{blurs}<path id="name" d="{letters}"/></defs>'
             f'<g class="wet" fill="none" stroke="#f5f8ff" stroke-width="128" stroke-linecap="round" stroke-linejoin="round">{writing}</g>'
             f'<g class="dry"><g class="halo">{"".join(layers[:2])}</g>{"".join(layers[2:])}</g>')
 
