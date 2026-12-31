@@ -22,7 +22,9 @@ README = SOURCE.parent / "README.md"
 
 USER = "Soumyadip0018"
 NAME = "Kael"
-TAGLINE = "Developer focused on FiveM Development, Discord Bots & UI/UX Design."
+TAGLINES = ["Developer Focused on FiveM, Discord Bots and UI/UX Design",
+            "Specialist in AI Workflow Automation & Business Integration"]
+TITLE = f"{NAME}. {'. '.join(TAGLINES)}."
 BUILDING = ["FiveM Scripts", "Discord Bots", "Custom UI-UX"]
 FRAMEWORKS = ["Standalone", "QBCore", "Qbox", "ESX Legacy", "Ox_Core"]
 CORE_TECH = ["Lua", "JavaScript", "TypeScript", "CSS", "C#", "Python", "React.js", "HTML", "Figma", "VS Code"]
@@ -145,12 +147,14 @@ BANNER_CSS = BACKDROP_CSS + (
     "@keyframes dry{from{opacity:0}}"
     ".halo{animation:halo 4.5s 3.8s ease-in-out infinite}"
     "@keyframes halo{50%{opacity:.55}}"
-    ".wipe{transform-box:fill-box;animation:wipe 2.4s cubic-bezier(.35,.1,.45,1) both}"
-    "@keyframes wipe{from{transform:translateX(-100%)}}"
+    ".wipe{transform-box:fill-box;animation:wipe 14s cubic-bezier(.35,.1,.45,1) infinite backwards}"
+    "@keyframes wipe{0%{transform:translateX(-100%)}17%,60%{transform:none}60.01%,to{transform:translateX(-100%)}}"
+    ".say{animation:say 14s linear infinite backwards}"
+    "@keyframes say{0%,46%{opacity:1}49.5%,to{opacity:0}}"
     ".flip{opacity:0;transform-box:fill-box;transform-origin:center;animation:flip 12s linear infinite}"
     "@keyframes flip{0%{opacity:0;transform:scaleY(0)}.6%{opacity:1}1.8%,32.4%{opacity:1;transform:none}"
     "33.3%,to{opacity:0;transform:scaleY(0)}}"
-    "@media(prefers-reduced-motion:reduce){.first{opacity:1}.wet{display:none}}"
+    "@media(prefers-reduced-motion:reduce){.first{opacity:1}.wet,.later{display:none}}"
 )
 DETAILS_CSS = BACKDROP_CSS + (
     ".row{animation:row .5s ease-out both}"
@@ -222,18 +226,22 @@ def painted_name(center, y, size):
             f'<g class="dry"><g class="halo">{"".join(layers[:2])}</g>{"".join(layers[2:])}</g>')
 
 
-def tagline(center, y, size, width):
-    """Each line is uncovered from left to right by a mask with a soft edge."""
+def taglines(center, top, size, width):
+    """The taglines take turns. Each line is uncovered from left to right by a mask with a soft edge, then fades out."""
     out = ('<defs><linearGradient id="wipe"><stop offset=".6" stop-color="#fff"/>'
            '<stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>')
-    for i, line in enumerate(wrap(BOLD, TAGLINE, width, size)):
-        length = BOLD.width(line, size)
-        x = center - length / 2
-        box = f'x="{x - 4:.1f}" y="{y - size:.1f}" height="{size * 1.4:.1f}"'
-        out += (f'<mask id="t{i}" maskUnits="userSpaceOnUse" {box} width="{length + 8:.1f}"><rect class="wipe" '
-                f'style="animation-delay:{2.5 + i * .9:.1f}s" {box} width="{(length + 8) / .6:.1f}" fill="url(#wipe)"/></mask>'
-                + text(BOLD, line, x, y, size, attrs=f' mask="url(#t{i})"'))
-        y += size * 1.35
+    for turn, phrase in enumerate(TAGLINES):
+        start, y = 2.5 + turn * 7, top
+        out += f'<g class="say{" later" if turn else ""}" style="animation-delay:{start}s">'
+        for i, line in enumerate(wrap(BOLD, phrase, width, size)):
+            length = BOLD.width(line, size)
+            x = center - length / 2
+            box = f'x="{x - 4:.1f}" y="{y - size:.1f}" height="{size * 1.4:.1f}"'
+            out += (f'<mask id="t{turn}{i}" maskUnits="userSpaceOnUse" {box} width="{length + 8:.1f}"><rect class="wipe" '
+                    f'style="animation-delay:{start + i * .9:.1f}s" {box} width="{(length + 8) / .6:.1f}" fill="url(#wipe)"/></mask>'
+                    + text(BOLD, line, x, y, size, attrs=f' mask="url(#t{turn}{i})"'))
+            y += size * 1.35
+        out += "</g>"
     return out
 
 
@@ -250,16 +258,15 @@ def flip_board(x, y, width, height, size):
 
 
 def draw_banner():
-    title = f"{NAME}. {TAGLINE}"
     letters = max(map(len, BUILDING))
 
     label = MEDIUM.width("Building", 14) + 13
     x = (846 - label - letters * 21 + 3) / 2
-    save("banner", title, 846, 236, backdrop(846, 236, 28, 0, 7) + painted_name(423, 112, 128) + tagline(423, 157, 15.5, 806)
+    save("banner", TITLE, 846, 236, backdrop(846, 236, 28, 0, 7) + painted_name(423, 112, 128) + taglines(423, 157, 15.5, 806)
          + text(MEDIUM, "Building", x, 200, 14, GREY) + flip_board(x + label, 182, 18, 26, 14), BANNER_CSS)
 
     x = (400 - letters * 22 + 3) / 2
-    save("banner-small", title, 400, 236, backdrop(400, 236, 15, 0, 7) + painted_name(200, 94, 104) + tagline(200, 128, 13.5, 360)
+    save("banner-small", TITLE, 400, 236, backdrop(400, 236, 15, 0, 7) + painted_name(200, 94, 104) + taglines(200, 128, 13.5, 360)
          + centered(MEDIUM, "Building", 200, 173, 14, GREY) + flip_board(x, 186, 19, 28, 16), BANNER_CSS)
 
 
@@ -352,7 +359,7 @@ def update_readme(rows, release):
     page = README.read_text("utf-8")
     for name, file in saved.items():
         page = re.sub(rf"assets/{name}\.[\w.]*svg", f"assets/{file}", page)
-    alts = {"banner": f"{NAME}. {TAGLINE}", "home": describe(rows[:1]), "latest": describe(rows[1:2]),
+    alts = {"banner": TITLE, "home": describe(rows[:1]), "latest": describe(rows[1:2]),
             "about": describe(rows[2:5]), "open": describe(rows[5:])}
     for name, alt in alts.items():
         page = re.sub(rf'(src="assets/{name}\.[^>]* alt=")[^"]*', lambda m: m[1] + html.escape(alt), page)
