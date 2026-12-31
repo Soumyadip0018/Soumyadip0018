@@ -12,9 +12,6 @@ from pathlib import Path
 
 import uharfbuzz as hb
 from fontTools import subset
-from fontTools.pens.svgPathPen import SVGPathPen
-from fontTools.pens.transformPen import TransformPen
-from fontTools.ttLib import TTFont
 
 SOURCE = Path(__file__).resolve().parent
 ASSETS = SOURCE.parent / "assets"
@@ -37,7 +34,7 @@ LINE = "#2f3238"
 TILE = "#17181b"
 BLUE = "#2f6bff"
 BORDER = 1.8
-RIM = 'stroke-width="1.2" stroke-opacity=".35"'
+RIM = 'stroke="#f5f8ff" stroke-linejoin="round" stroke-width=".8" stroke-opacity=".3"'
 
 
 class Font:
@@ -64,13 +61,6 @@ class Font:
         first, last = (self.shaper.get_glyph_extents(glyphs[i].codepoint) for i in (0, -1))
         end = self.width(string[:-1], size) + (last.x_bearing + last.width) * size * self.scale
         return (first.x_bearing * size * self.scale + end) / 2
-
-    def outline(self, char, x, y, size):
-        font = TTFont(self.path)
-        glyphs, k = font.getGlyphSet(), size * self.scale
-        pen = SVGPathPen(glyphs, ntos=lambda v: f"{v:.2f}".rstrip("0").rstrip("."))
-        glyphs[font.getBestCmap()[ord(char)]].draw(TransformPen(pen, (k, 0, 0, -k, x, y)))
-        return pen.getCommands()
 
     def embed(self, chars):
         options = subset.Options(flavor="woff2", hinting=False, layout_features=["kern"], name_IDs=[], notdef_outline=False)
@@ -147,6 +137,8 @@ BACKDROP_CSS = (
     "@media(prefers-reduced-motion:reduce){*{animation:none!important}}"
 )
 BANNER_CSS = BACKDROP_CSS + (
+    f"@font-face{{font-family:Name;src:url(data:font/woff2;base64,{SCRIPT.embed(NAME)})}}"
+    ".name text{font-family:Name}"
     ".brush{stroke-dasharray:1 2;animation:brush 1s both}"
     "@keyframes brush{from{stroke-dashoffset:1.06}to{stroke-dashoffset:0}}"
     ".wet{animation:wet .01s 3.1s step-end forwards}"
@@ -219,16 +211,18 @@ STROKES = {
 
 
 def painted_name(center, y, size):
-    """The finished letters are uncovered by brush strokes. Every edge is drawn once, because overlapping copies look jagged."""
+    """The finished letters are uncovered by brush strokes.
+
+    They are text rather than paths because graphics cards smooth the edges of text far better than those of paths.
+    Every edge is drawn once, because overlapping copies look jagged."""
     left = center - SCRIPT.middle(NAME, size)
     scale = size / 1000
     area = (f'maskUnits="userSpaceOnUse" x="{left - 50:.0f}" y="{y - size - 20}" '
             f'width="{SCRIPT.width(NAME, size) + 120:.0f}" height="{size * 1.6:.0f}"')
-    defs, writing, letters = "", "", ""
+    defs, writing, places = "", "", []
     for i, char in enumerate(NAME):
         x = left + SCRIPT.width(NAME[:i], size)
-        outline = SCRIPT.outline(char, x, y, size)
-        letters += outline
+        places.append(f"{x:.2f}")
         strokes = ""
         for n, (path, start, length, ease, clear) in enumerate(STROKES[char]):
             clip = ""
@@ -239,11 +233,9 @@ def painted_name(center, y, size):
                         f'animation-timing-function:cubic-bezier({ease})" pathLength="1" d="{path}"/></g>')
         defs += (f'<mask id="c{i}" {area}><g transform="translate({x:.2f} {y}) scale({scale} -{scale})" '
                  f'fill="none" stroke="#fff" stroke-width="140" stroke-linecap="round" stroke-linejoin="round">{strokes}</g></mask>')
-        writing += f'<path mask="url(#c{i})" d="{outline}"/>'
-    # Bright letters on black show pixel steps on ordinary screens. A faint rim makes the edge fade over more pixels.
-    # A blur would not do: browsers skip one this small at normal resolution.
-    return (f'<defs>{defs}</defs><g fill="#f5f8ff" stroke="#f5f8ff" stroke-linejoin="round" {RIM}><g class="wet">{writing}</g>'
-            f'<path class="dry" d="{letters}"/></g>')
+        writing += f'<text mask="url(#c{i})" x="{x:.2f}" y="{y}">{char}</text>'
+    return (f'<defs>{defs}</defs><g class="name" font-size="{size}" fill="#f5f8ff" {RIM}><g class="wet">{writing}</g>'
+            f'<text class="dry" x="{" ".join(places)}" y="{y}">{NAME}</text></g>')
 
 
 def taglines(center, top, size, width):
